@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Verifikasi Dokumen Digital</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 20px; text-align: center; }
+        .card { background: white; max-width: 400px; margin: 50px auto; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .badge { display: inline-block; padding: 8px 15px; border-radius: 20px; color: white; font-weight: bold; margin-bottom: 20px; }
+        .success { background: #28a745; }
+        .pending { background: #ffc107; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>🛡️ VALIDATOR DOKUMEN</h2>
+    <hr>
+    <div id="loading">Memeriksa keaslian dokumen...</div>
+    <div id="result" style="display:none;">
+        <div id="status-badge" class="badge"></div>
+        <p><strong>Nomor Invoice:</strong> <span id="inv-no">-</span></p>
+        <p><strong>Penerbit:</strong> <span id="inv-issuer">-</span></p>
+        <p><strong>Total Tagihan:</strong> <span id="inv-total">-</span></p>
+    </div>
+</div>
+
+<script>
+    // 1. Ambil token ID dari URL (?id=xxxx)
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get('id');
+
+    if (token) {
+        // 2. Tembak API secara diam-diam ke domain online Anda
+        fetch(`https://reservasialakbar.com/api/get-invoice-status?token=${token}`)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('result').style.display = 'block';
+                
+                // 3. Tampilkan data ke layar HP user
+                document.getElementById('inv-no').innerText = data.invoice_number;
+                document.getElementById('inv-issuer').innerText = data.hospital_name;
+                document.getElementById('inv-total').innerText = data.total_amount;
+                
+                const badge = document.getElementById('status-badge');
+                if(data.status === 'PAID') {
+                    badge.innerText = '✅ TERVERIFIKASI LUNAS (PAID)';
+                    badge.className = 'badge success';
+                } else {
+                    badge.innerText = '⚠️ MENUNGGU PEMBAYARAN (UNPAID)';
+                    badge.className = 'badge pending';
+                }
+            })
+            .catch(err => {
+                document.getElementById('loading').innerText = 'Gagal memverifikasi dokumen.';
+            });
+    } else {
+        document.getElementById('loading').innerText = 'Data tidak valid atau dokumen tidak ditemukan.';
+    }
+</script>
+</body>
+</html>

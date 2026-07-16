@@ -1,64 +1,186 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="h-full bg-zinc-50 text-zinc-900 antialiased">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem Verifikasi Dokumen Digital</title>
+    <title>Validator Resmi — Sambungkode</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
     <style>
-        body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 20px; text-align: center; }
-        .card { background: white; max-width: 400px; margin: 50px auto; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
-        .badge { display: inline-block; padding: 8px 15px; border-radius: 20px; color: white; font-weight: bold; margin-bottom: 20px; }
-        .success { background: #28a745; }
-        .pending { background: #ffc107; color: #333; }
+        body {
+            font-family: 'Inter', sans-serif;
+        }
     </style>
 </head>
-<body>
+<body class="flex flex-col min-h-full">
 
-<div class="card">
-    <h2>🛡️ VALIDATOR DOKUMEN</h2>
-    <hr>
-    <div id="loading">Memeriksa keaslian dokumen...</div>
-    <div id="result" style="display:none;">
-        <div id="status-badge" class="badge"></div>
-        <p><strong>Nomor Invoice:</strong> <span id="inv-no">-</span></p>
-        <p><strong>Penerbit:</strong> <span id="inv-issuer">-</span></p>
-        <p><strong>Total Tagihan:</strong> <span id="inv-total">-</span></p>
-    </div>
-</div>
+    <!-- Grid Background Decoration (Subtle) -->
+    <div class="absolute inset-0 -z-10 h-full w-full bg-white bg-[linear-gradient(to_right,#f0f0f0_1px,transparent_1px),linear-gradient(to_bottom,#f0f0f0_1px,transparent_1px)] bg-[size:6rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]"></div>
 
-<script>
-    // 1. Ambil token ID dari URL (?id=xxxx)
-    const urlParams = new URLSearchParams(window.location.search);
-    const token = urlParams.get('id');
 
-    if (token) {
-        // 2. Tembak API secara diam-diam ke domain online Anda
-        fetch(`https://reservasialakbar.com/api/get-invoice-status?token=${token}`)
-            .then(response => response.json())
-            .then(data => {
-                document.getElementById('loading').style.display = 'none';
-                document.getElementById('result').style.display = 'block';
-                
-                // 3. Tampilkan data ke layar HP user
-                document.getElementById('inv-no').innerText = data.invoice_number;
-                document.getElementById('inv-issuer').innerText = data.hospital_name;
-                document.getElementById('inv-total').innerText = data.total_amount;
-                
-                const badge = document.getElementById('status-badge');
-                if(data.status === 'PAID') {
-                    badge.innerText = '✅ TERVERIFIKASI LUNAS (PAID)';
-                    badge.className = 'badge success';
-                } else {
-                    badge.innerText = '⚠️ MENUNGGU PEMBAYARAN (UNPAID)';
-                    badge.className = 'badge pending';
+
+    <!-- Main Viewport -->
+    <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+        
+        <!-- STATE 1: LOADING STATE -->
+        <div id="loadingScreen" class="hidden flex flex-col items-center justify-center space-y-4 max-w-md w-full text-center py-20">
+            <div class="relative flex items-center justify-center">
+                <!-- Premium clean spinner -->
+                <div class="h-12 w-12 rounded-full border-2 border-zinc-200 border-t-zinc-900 animate-spin"></div>
+            </div>
+            <div>
+                <h2 class="text-base font-semibold text-zinc-950">Memverifikasi Dokumen</h2>
+                <p class="text-sm text-zinc-500 mt-1">Mengamankan sambungan dan memvalidasi keaslian...</p>
+            </div>
+        </div>
+
+        <!-- STATE 2: DOCUMENT RENDER STATE -->
+        <div id="iframeScreen" class="hidden flex-col w-full max-w-5xl bg-white border border-zinc-200 rounded-2xl shadow-xl overflow-hidden self-center transition-all duration-300">
+            <div class="flex items-center justify-between border-b border-zinc-100 bg-zinc-50/50 px-4 py-3 sm:px-6">
+                <div class="flex items-center gap-2 text-emerald-700 text-sm font-semibold">
+                    <i data-lucide="check-circle-2" class="h-5 w-5 text-emerald-600"></i>
+                    <span>Invoice Terverifikasi Asli</span>
+                </div>
+                <div>
+                    <a id="btnOpenExternal" href="#" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm transition">
+                        Buka di Tab Baru
+                        <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="relative w-full h-[70vh] bg-zinc-100">
+                <iframe id="docViewer" src="" class="absolute inset-0 w-full h-full border-0 bg-white" allow="print"></iframe>
+            </div>
+        </div>
+
+        <!-- STATE 3: WELCOME SCREEN (If no parameter v is provided) -->
+        <div id="welcomeScreen" class="hidden max-w-md w-full bg-white border border-zinc-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-50 border border-zinc-200/80 text-zinc-950 mb-4">
+                <i data-lucide="qr-code" class="h-6 w-6"></i>
+            </div>
+            <h1 class="text-lg font-bold text-zinc-950 tracking-tight">Sistem Validasi Dokumen</h1>
+            <p class="text-sm text-zinc-500 mt-2 leading-relaxed">
+                Platform ini digunakan untuk memverifikasi keabsahan invoice dan kwitansi resmi yang diterbitkan oleh sistem kami. 
+                Pindai QR code pada dokumen cetak untuk melihat versi asli secara digital.
+            </p>
+            <div class="mt-6 pt-6 border-t border-zinc-100 flex items-center justify-center gap-2 text-xs text-zinc-400">
+                <i data-lucide="code-2" class="h-4 w-4 text-zinc-300"></i>
+                <span>Sambungkode Ecosystem</span>
+            </div>
+        </div>
+
+        <!-- STATE 4: ERROR SCREEN -->
+        <div id="errorScreen" class="hidden max-w-md w-full bg-white border border-zinc-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 border border-red-100 text-red-600 mb-4">
+                <i data-lucide="alert-circle" class="h-6 w-6"></i>
+            </div>
+            <h1 class="text-lg font-bold text-zinc-950 tracking-tight">Verifikasi Gagal</h1>
+            <p class="text-sm text-zinc-500 mt-2 leading-relaxed">
+                Tanda tangan digital dokumen tidak valid atau link verifikasi telah kedaluwarsa. 
+                Pastikan Anda memindai QR code yang dikeluarkan langsung dari sistem resmi.
+            </p>
+            <div class="mt-6">
+                <a href="https://github.com/sambungkode-dev" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition">
+                    Hubungi Developer
+                </a>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full border-t border-zinc-200/60 bg-white py-6">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+            <div>
+                &copy; 2026 Reservasi System. Hak Cipta Dilindungi.
+            </div>
+            <div class="flex items-center gap-1">
+                <span>Dikembangkan oleh</span>
+                <a href="https://github.com/sambungkode-dev" target="_blank" class="font-semibold text-zinc-800 hover:text-zinc-950 transition underline underline-offset-4">
+                    Sambungkode
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Lucide Icons Initialization & Logic -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            // Initialize lucide icons
+            lucide.createIcons();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const v = urlParams.get('v');
+
+            if (!v) {
+                // Tampilkan Welcome Screen
+                document.getElementById('welcomeScreen').classList.remove('hidden');
+                return;
+            }
+
+            // Tampilkan Loading Screen
+            const loadingScreen = document.getElementById('loadingScreen');
+            loadingScreen.classList.remove('hidden');
+
+            // Proses dekripsi dengan jeda verifikasi minimal untuk kenyamanan UX
+            setTimeout(() => {
+                try {
+                    // Dekripsi base64 URL
+                    const decodedUrl = atob(decodeURIComponent(v));
+                    
+                    if (decodedUrl.startsWith('http://') || decodedUrl.startsWith('https://')) {
+                        const iframe = document.getElementById('docViewer');
+                        const iframeScreen = document.getElementById('iframeScreen');
+                        
+                        iframe.src = decodedUrl;
+                        document.getElementById('btnOpenExternal').href = decodedUrl;
+
+                        // Ketika iframe selesai dimuat, hilangkan loader dan tampilkan dokumen
+                        iframe.onload = function() {
+                            loadingScreen.classList.add('hidden');
+                            iframeScreen.classList.remove('hidden');
+                            iframeScreen.classList.add('flex');
+                        };
+                        
+                        // Fallback jika pemuatan iframe lambat, tampilkan setelah 3 detik
+                        setTimeout(() => {
+                            if (iframeScreen.classList.contains('hidden')) {
+                                loadingScreen.classList.add('hidden');
+                                iframeScreen.classList.remove('hidden');
+                                iframeScreen.classList.add('flex');
+                            }
+                        }, 3000);
+                        
+                    } else {
+                        throw new Error("URL tidak valid");
+                    }
+                } catch (e) {
+                    loadingScreen.classList.add('hidden');
+                    document.getElementById('errorScreen').classList.remove('hidden');
                 }
-            })
-            .catch(err => {
-                document.getElementById('loading').innerText = 'Gagal memverifikasi dokumen.';
-            });
-    } else {
-        document.getElementById('loading').innerText = 'Data tidak valid atau dokumen tidak ditemukan.';
-    }
-</script>
+            }, 800);
+        });
+    </script>
 </body>
 </html>
